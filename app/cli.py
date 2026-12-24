@@ -63,6 +63,39 @@ def seed_companies_cmd(seed_file: str) -> None:
     click.echo(f"Seeded companies: {result['inserted']} inserted, {result['updated']} updated.")
 
 
+@cli.command("thejobsapi")
+@click.option("--title", default="", help="Search US job titles. Required for imports.")
+@click.option("--limit", type=click.IntRange(1, 100), default=5, show_default=True)
+@click.option("--import-jobs", is_flag=True, help="Use account credits and save jobs to SQLite.")
+def thejobsapi(title: str, limit: int, import_jobs: bool) -> None:
+    """Preview free US listings or import account results for the next filter run."""
+    from requests import RequestException
+
+    from app.http_client import RequestFailedError
+    from app.ingest import upsert_job
+    from app.sources.thejobsapi import fetch_jobs
+
+    key = get_settings().thejobsapi_key if import_jobs else None
+    try:
+        jobs = fetch_jobs(title.strip(), limit, preview=not import_jobs, api_key=key)
+    except (ValueError, RequestException, RequestFailedError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    if not import_jobs:
+        click.echo(f"Sample: {len(jobs)} jobs. Nothing saved.")
+        for job in jobs:
+            click.echo(f"{job['title']} | {job['company_name']} | {job['location']} | {job['url']}")
+        return
+
+    conn = get_connection()
+    try:
+        outcomes = [upsert_job(conn, job)[1] for job in jobs]
+    finally:
+        conn.close()
+    click.echo(f"{outcomes.count('inserted')} inserted, {outcomes.count('duplicate_url')} duplicate URLs, "
+               f"{outcomes.count('duplicate_fuzzy')} possible duplicates.")
+
+
 @cli.command()
 def ingest() -> None:
     """Run Adzuna + targeted (Greenhouse/Lever/Ashby) ingestion once.

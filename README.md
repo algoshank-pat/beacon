@@ -192,6 +192,22 @@ The rest genuinely needs your own accounts, so no script can do it for you:
 
 `seed_filters.yaml` (already loaded by `bootstrap.py`) and `seed_companies.yaml` are both live-editable after setup too. Re-run `seed-filters`/`seed-companies` or edit the DB tables directly, and the next scheduled run picks it up. You can also add a company anytime later straight from the Sheet, see below.
 
+### Optional US searches with The [Jobs API](https://thejobsapi.com/)
+
+Run `python -m app.cli thejobsapi` to preview five jobs from a shared sample
+of 500 US listings refreshed daily. Add `--title engineer` to narrow the
+results. The preview uses no key and writes nothing to SQLite or Sheets.
+
+To import jobs, set `THEJOBSAPI_KEY` in `.env` and run:
+
+```bash
+python -m app.cli thejobsapi --title "software engineer" --limit 10 --import-jobs
+```
+
+This uses account credits and saves results through Beacon's usual duplicate
+checks. The next pipeline run filters them and checks the job descriptions
+for visa restrictions. The command adds no scheduled searches.
+
 ### Adding a company later, straight from the Sheet, no file editing
 
 1. On the Beacon sheet, add a new row
